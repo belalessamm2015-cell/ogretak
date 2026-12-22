@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>أسئلة المشروع — حاسبة أجرة الميكروباص</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: system-ui, "Segoe UI", Tahoma, Arial, sans-serif;
+    margin: 0; padding: 16px; background: #f4f4f5; color: #18181b;
+  }
+  .box { max-width: 640px; margin: 24px auto; background: #fff; border: 1px solid #e4e4e7; border-radius: 16px; padding: 24px; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  .sub { color: #52525b; font-size: 14px; margin: 0 0 20px; }
+  .progress-text { font-size: 14px; font-weight: 700; margin-bottom: 8px; }
+  .bar { height: 10px; background: #e4e4e7; border-radius: 999px; overflow: hidden; margin-bottom: 24px; }
+  .fill { height: 100%; background: #2563eb; width: 0%; transition: width .2s; }
+  h2 { font-size: 18px; margin: 0 0 16px; }
+  label.opt {
+    display: flex; gap: 10px; align-items: flex-start;
+    border: 1px solid #d4d4d8; border-radius: 12px; padding: 12px 14px;
+    margin-bottom: 10px; cursor: pointer; font-size: 15px; line-height: 1.6;
+  }
+  label.opt:has(input:checked) { border-color: #2563eb; background: #eff6ff; }
+  input[type="radio"] { margin-top: 4px; accent-color: #2563eb; }
+  .hint { color: #dc2626; font-size: 14px; min-height: 20px; margin: 4px 0 12px; }
+  .row { display: flex; gap: 10px; justify-content: space-between; }
+  button {
+    font: inherit; font-size: 15px; font-weight: 700;
+    padding: 12px 22px; border-radius: 12px; border: 1px solid #2563eb;
+    background: #2563eb; color: #fff; cursor: pointer;
+  }
+  button.secondary { background: #fff; color: #2563eb; }
+  button:disabled { opacity: .4; cursor: default; }
+  textarea {
+    width: 100%; min-height: 320px; font: inherit; font-size: 14px; line-height: 1.8;
+    padding: 12px; border: 1px solid #d4d4d8; border-radius: 12px; direction: rtl;
+  }
+  .hidden { display: none; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>أسئلة عن مشروع حاسبة أجرة الميكروباص</h1>
+  <p class="sub">جاوب على كل سؤال، وبعدها دوس «خلصت» وانسخ إجاباتك وابعتها.</p>
+
+  <div id="wizard">
+    <div class="progress-text" id="progressText"></div>
+    <div class="bar"><div class="fill" id="progressFill"></div></div>
+
+    <h2 id="questionText"></h2>
+    <div id="options"></div>
+    <p class="hint" id="hint"></p>
+
+    <div class="row">
+      <button type="button" id="prevBtn" class="secondary">السابق</button>
+      <button type="button" id="nextBtn">التالي</button>
+    </div>
+  </div>
+
+  <div id="result" class="hidden">
+    <div class="progress-text">خلصت — دي إجاباتك</div>
+    <div class="bar"><div class="fill" style="width:100%"></div></div>
+    <p class="sub">انسخ اللي في المربع ده وابعتُه:</p>
+    <textarea id="answersText" readonly></textarea>
+    <div class="actions">
+      <button type="button" id="copyBtn">نسخ الإجابات</button>
+      <button type="button" id="backBtn" class="secondary">رجوع للأسئلة</button>
+    </div>
+    <p class="hint" id="copyHint"></p>
+  </div>
+</div>
+
+<script>
+var questions = [
+  {
+    text: "المشكلة: إيه المشكلة الأساسية اللي عايز المشروع يحلّها؟",
+    options: [
+      "حساب الباقي بسرعة وبدقة عند جمع الأجرة",
+      "معرفة إجمالي المطلوب للسائق وإجمالي اللي اتجمع في الرحلة",
+      "حفظ أسعار الخطوط المعتادة عشان متتكتبش كل مرة",
+      "كل اللي فات مع بعض"
+    ]
+  },
+  {
+    text: "مين بيستخدمه؟ مين المستخدم الأساسي؟",
+    options: [
+      "الراكب أو المحصّل المؤقت",
+      "السائق",
+      "الراكب والمحصّل والسائق",
+      "أنا بس في البداية"
+    ]
+  },
+  {
+    text: "الشاشات: النسخة الأولى تكون عاملة إزاي؟",
+    options: [
+      "شاشة واحدة فيها كل حاجة",
+      "شاشتين: الحاسبة + إدارة الخطوط",
+      "٣ شاشات: الحاسبة + سجل الرحلة + إدارة الخطوط",
+      "أبدأ بشاشة الحاسبة بس، وأضيف الباقي بعدين"
+    ]
+  },
+  {
+    text: "الشاشات: أول ما التطبيق يفتح يظهر إيه؟",
+    options: [
+      "الحاسبة على طول",
+      "اختيار الخط وسعر الفرد الأول",
+      "سجل الرحلة الحالية وملخصها",
+      "لسه هحددها معاك بعد الإجابات"
+    ]
+  },
+  {
+    text: "البيانات: إيه البيانات اللي لازم تتسجل لكل دفعة؟",
+    options: [
+      "عدد الأفراد + المبلغ المدفوع + الباقي بس",
+      "اللي فات + اسم أو وصف اختياري للدافع",
+      "اللي فات + سعر الفرد وقت الدفعة",
+      "اللي فات كله + ملحوظة حرة للدفعة"
+    ]
+  },
+  {
+    text: "البيانات: الخطوط والأسعار تتحفظ فين؟",
+    options: [
+      "على الجهاز بس، من غير إنترنت",
+      "في Supabase على الإنترنت",
+      "على الجهاز الأول، وتتزامن مع Supabase بعدين",
+      "من غير حفظ خطوط خالص في النسخة الأولى"
+    ]
+  },
+  {
+    text: "مين يشوف إيه؟ مين يقدر يشوف بيانات وسجل كل واحد؟",
+    options: [
+      "كل واحد يشوف بياناته بس بعد تسجيل دخول",
+      "ضيف من غير تسجيل، وبياناته على جهازه بس",
+      "تسجيل دخول اختياري: ضيف أو حساب",
+      "بيانات عامة متاحة لأي حد بيستخدم التطبيق"
+    ]
+  },
+  {
+    text: "التسجيل: النسخة الأولى يبقى فيها تسجيل دخول؟",
+    options: [
+      "من غير تسجيل خالص، ضيف على طول",
+      "تسجيل دخول اختياري",
+      "تسجيل دخول إجباري من الأول"
+    ]
+  },
+  {
+    text: "المراحل: نبدأ منين، وإيه أول حاجة تبقى جاهزة؟",
+    options: [
+      "الحاسبة الأساسية تشتغل محلياً الأول",
+      "الحاسبة + سجل الرحلة في النسخة الأولى",
+      "الربط بقاعدة البيانات من الأول",
+      "كل حاجة مرة واحدة: حاسبة + سجل + خطوط + نشر"
+    ]
+  },
+  {
+    text: "الشكل: الشكل العام يكون إيه؟",
+    options: [
+      "بسيط وعملي بأزرار كبيرة، موبايل أولاً",
+      "وضع داكن (Dark Mode) كأساسي",
+      "فاتح وداكن حسب اختيار المستخدم",
+      "شكل تجريبي بسيط في الأول، وبعدين نطوّره"
+    ]
+  },
+  {
+    text: "الشكل: الأرقام تكون عربية ولا غربية؟",
+    options: [
+      "أرقام عربية (١٢٣)",
+      "أرقام غربية (123)",
+      "اختيار المستخدم من الإعدادات"
+    ]
+  },
+  {
+    text: "المراحل: أول نسخة جاهزة للاستخدام معناها إيه بالنسبة لك؟",
+    options: [
+      "حاسبة شغالة على موبايلي حتى من غير إنترنت",
+      "حاسبة شغالة أونلاين بلينك أقدر أبعته لحد",
+      "حاسبة + حفظ خطوط وسجل متزامن أونلاين",
+      "لسه هحددها معاك بعد الإجابات"
+    ]
+  }
+];
+
+var current = 0;
+var answers = questions.map(function () { return null; });
+
+var progressText = document.getElementById('progressText');
+var progressFill = document.getElementById('progressFill');
+var questionText = document.getElementById('questionText');
+var optionsBox = document.getElementById('options');
+var hint = document.getElementById('hint');
+var prevBtn = document.getElementById('prevBtn');
+var nextBtn = document.getElementById('nextBtn');
+
+function renderQuestion() {
+  var q = questions[current];
+  progressText.textContent = 'سؤال ' + (current + 1) + ' من ' + questions.length;
+  progressFill.style.width = ((current + 1) / questions.length * 100) + '%';
+  questionText.textContent = q.text;
+  hint.textContent = '';
+  optionsBox.innerHTML = '';
+  q.options.forEach(function (opt, i) {
+    var label = document.createElement('label');
+    label.className = 'opt';
+    var input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'answer';
+    input.value = opt;
+    if (answers[current] === opt) input.checked = true;
+    input.addEventListener('change', function () { hint.textContent = ''; });
+    var span = document.createElement('span');
+    span.textContent = opt;
+    label.appendChild(input);
+    label.appendChild(span);
+    optionsBox.appendChild(label);
+  });
+  prevBtn.disabled = current === 0;
+  nextBtn.textContent = current === questions.length - 1 ? 'خلصت' : 'التالي';
+}
+
+function selectedAnswer() {
+  var checked = optionsBox.querySelector('input[name="answer"]:checked');
+  return checked ? checked.value : null;
+}
+
+nextBtn.addEventListener('click', function () {
+  var val = selectedAnswer();
+  if (!val) {
+    hint.textContent = 'اختار إجابة الأول.';
+    return;
+  }
+  answers[current] = val;
+  if (current === questions.length - 1) {
+    showResult();
+  } else {
+    current++;
+    renderQuestion();
+  }
+});
+
+prevBtn.addEventListener('click', function () {
+  var val = selectedAnswer();
+  if (val) answers[current] = val;
+  if (current > 0) { current--; renderQuestion(); }
+});
+
+function showResult() {
+  var lines = questions.map(function (q, i) {
+    return (i + 1) + '. ' + q.text + '\nالإجابة: ' + (answers[i] || '—');
+  });
+  document.getElementById('answersText').value = lines.join('\n\n');
+  document.getElementById('wizard').classList.add('hidden');
+  document.getElementById('result').classList.remove('hidden');
+}
+
+document.getElementById('backBtn').addEventListener('click', function () {
+  document.getElementById('result').classList.add('hidden');
+  document.getElementById('wizard').classList.remove('hidden');
+  renderQuestion();
+});
+
+document.getElementById('copyBtn').addEventListener('click', function () {
+  var box = document.getElementById('answersText');
+  box.select();
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(box.value).then(function () {}, function () { document.execCommand('copy'); });
+  } else {
+    document.execCommand('copy');
+  }
+  document.getElementById('copyHint').textContent = 'اتنسخت. الصقها وابعتها.';
+  document.getElementById('copyHint').style.color = '#15803d';
+});
+
+renderQuestion();
+</script>
+</body>
+</html>
