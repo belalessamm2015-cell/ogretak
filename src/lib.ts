@@ -1,32 +1,38 @@
 export interface RouteItem {
   id: string;
+  user_id: string | null;
   name: string;
-  fare: number;
+  fare_amount: number;
   currency: string;
-  createdAt: string;
+  created_at: string;
 }
 
 export interface Payment {
   id: string;
-  routeId: string | null;
-  routeName: string;
-  fare: number;
-  currency: string;
-  passengers: number;
-  paid: number;
-  expected: number;
-  change: number;
-  payerName?: string;
+  trip_id: string;
+  passengers_count: number;
+  amount_paid: number;
+  expected_fare: number;
+  change_due: number;
+  created_at: string;
+  payer_name?: string;
   note?: string;
-  createdAt: string;
+  fare_amount: number;
+  currency: string;
+  route_id: string | null;
+  route_name: string;
 }
 
 export interface Trip {
   id: string;
-  routeName: string;
+  user_id: string | null;
+  route_id: string | null;
+  fare_snapshot: number;
+  notes?: string;
+  created_at: string;
+  route_name: string;
   currency: string;
-  startedAt: string;
-  endedAt?: string;
+  ended_at?: string;
   status: 'active' | 'archived';
   payments: Payment[];
 }
@@ -57,11 +63,27 @@ export function round2(n: number): number {
 export function emptyTrip(): Trip {
   return {
     id: uid(),
-    routeName: '',
+    user_id: null,
+    route_id: null,
+    fare_snapshot: 0,
+    notes: undefined,
+    created_at: new Date().toISOString(),
+    route_name: '',
     currency: 'EGP',
-    startedAt: new Date().toISOString(),
     status: 'active',
     payments: [],
+  };
+}
+
+export function paymentAmounts(
+  fare_amount: number,
+  passengers_count: number,
+  amount_paid: number,
+): { expected_fare: number; change_due: number } {
+  const expected_fare = round2(fare_amount * passengers_count);
+  return {
+    expected_fare,
+    change_due: round2(amount_paid - expected_fare),
   };
 }
 
@@ -183,14 +205,14 @@ export function tripTotals(trip: Trip): TripTotals {
   let changeDue = 0;
   let deficit = 0;
   for (const p of trip.payments) {
-    passengers += p.passengers;
-    expected += p.expected;
-    received += p.paid;
-    if (p.change > 0) changeDue += p.change;
-    else if (p.change < 0) deficit += -p.change;
+    passengers += p.passengers_count;
+    expected += p.expected_fare;
+    received += p.amount_paid;
+    if (p.change_due > 0) changeDue += p.change_due;
+    else if (p.change_due < 0) deficit += -p.change_due;
   }
   return {
-    passengers,
+    passengers: round2(passengers),
     expected: round2(expected),
     received: round2(received),
     changeDue: round2(changeDue),
