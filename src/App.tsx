@@ -7,6 +7,7 @@ import {
   type AuthUserInfo,
   initAuth,
   linkEmail,
+  signInByEmailLink,
   signOutUser,
   syncNow,
 } from './sync';
@@ -296,6 +297,25 @@ export default function App() {
     }
   }
 
+  async function handleSignInByLink() {
+    const email = emailText.trim();
+    if (!email.includes('@')) {
+      setAuthMsgOk(false);
+      setAuthMsg('اكتب إيميل صحيح فيه @ الأول.');
+      return;
+    }
+    const { error } = await signInByEmailLink(email);
+    if (error) {
+      setAuthMsgOk(false);
+      setAuthMsg(error);
+    } else {
+      setAuthMsgOk(true);
+      setAuthMsg(
+        'بعتنا لينك تسجيل الدخول على إيميلك. دوس عليه عشان تدخل بحسابك، وبيانات الجهاز هتتدمج مع بيانات حسابك.',
+      );
+    }
+  }
+
   async function handleSignOut() {
     await signOutUser();
     setAuthMsgOk(true);
@@ -343,7 +363,27 @@ export default function App() {
               وأعد تشغيل التطبيق. بياناتك بتتخزن محليًا على الجهاز زي ما هي دلوقتي.
             </p>
           ) : !authUser ? (
-            <p>جاري تجهيز جلسة الضيف…</p>
+            <>
+              <p>
+                مفيش جلسة حاليًا. لو عندك حساب بإيميل سجّل دخول بيه، أو أعد تحميل الصفحة
+                لبدء جلسة ضيف جديدة.
+              </p>
+              <div className="field">
+                <label htmlFor="auth-email">الإيميل</label>
+                <input
+                  id="auth-email"
+                  className="input email-input"
+                  type="email"
+                  inputMode="email"
+                  dir="ltr"
+                  value={emailText}
+                  onChange={(event) => setEmailText(event.target.value)}
+                />
+              </div>
+              <button type="button" className="btn" onClick={handleSignInByLink}>
+                إرسال لينك تسجيل الدخول
+              </button>
+            </>
           ) : authUser.isAnonymous ? (
             <>
               <p>
@@ -364,6 +404,12 @@ export default function App() {
               </div>
               <button type="button" className="btn" onClick={handleLinkEmail}>
                 إرسال لينك الربط
+              </button>
+              <p className="muted">
+                أو عندك حساب جاهز؟ سجّل دخول بيه وبيانات الجهاز دي هتتدمج مع بيانات حسابك.
+              </p>
+              <button type="button" className="btn btn-ghost" onClick={handleSignInByLink}>
+                إرسال لينك تسجيل الدخول
               </button>
             </>
           ) : (

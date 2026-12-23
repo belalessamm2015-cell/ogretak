@@ -104,6 +104,19 @@ export async function linkEmail(email: string): Promise<{ error: string | null }
   return { error: error ? error.message : null };
 }
 
+export async function signInByEmailLink(
+  email: string,
+): Promise<{ error: string | null }> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { error: 'المزامنة غير مفعّلة على هذا الجهاز' };
+  }
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: { emailRedirectTo: window.location.origin + window.location.pathname },
+  });
+  return { error: error ? error.message : null };
+}
+
 export async function signOutUser(): Promise<void> {
   if (!isSupabaseConfigured || !supabase) return;
   await supabase.auth.signOut();
