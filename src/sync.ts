@@ -97,11 +97,10 @@ export async function linkEmail(email: string): Promise<{ error: string | null }
   if (!isSupabaseConfigured || !supabase) {
     return { error: 'المزامنة غير مفعّلة على هذا الجهاز' };
   }
-  const { error } = await supabase.auth.linkIdentity({
-    type: 'email',
-    email,
-    options: { emailRedirectTo: window.location.origin + window.location.pathname },
-  });
+  const { error } = await supabase.auth.updateUser(
+    { email },
+    { emailRedirectTo: window.location.origin + window.location.pathname },
+  );
   return { error: error ? error.message : null };
 }
 

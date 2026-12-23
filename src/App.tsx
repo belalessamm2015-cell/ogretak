@@ -1,7 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Calculator from './screens/Calculator';
 import Routes from './screens/Routes';
 import TripLog from './screens/TripLog';
+import { isSupabaseConfigured } from './supabaseClient';
+import {
+  type AuthUserInfo,
+  initAuth,
+  linkEmail,
+  signOutUser,
+  syncNow,
+} from './sync';
 import {
   type AppData,
   type Payment,
@@ -14,6 +22,8 @@ import {
 } from './lib';
 
 type Screen = 'calc' | 'trip' | 'routes';
+
+type SyncState = 'idle' | 'syncing' | 'ok' | 'error';
 
 interface AddPaymentInput {
   route_id: string | null;
@@ -43,11 +53,93 @@ interface RouteInput {
 export default function App() {
   const [data, setData] = useState<AppData>(loadData);
   const [screen, setScreen] = useState<Screen>('calc');
+  const [authUser, setAuthUser] = useState<AuthUserInfo | null>(null);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [emailText, setEmailText] = useState('');
+  const [authMsg, setAuthMsg] = useState('');
+  const [authMsgOk, setAuthMsgOk] = useState(false);
+  const [syncState, setSyncState] = useState<SyncState>('idle');
+
+  const dataRef = useRef<AppData>(data);
+  const authUserRef = useRef<AuthUserInfo | null>(null);
+  const syncingRef = useRef(false);
+  const lastSyncedJsonRef = useRef('');
+
+  const runSync = useCallback(async (userId: string) => {
+    if (syncingRef.current) return;
+    syncingRef.current = true;
+    setSyncState('syncing');
+    try {
+      const merged = await syncNow(dataRef.current, userId);
+      const mergedJson = JSON.stringify(merged);
+      lastSyncedJsonRef.current = mergedJson;
+      if (mergedJson !== JSON.stringify(dataRef.current)) {
+        setData(merged);
+      }
+      setSyncState('ok');
+    } catch {
+      setSyncState('error');
+    } finally {
+      syncingRef.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
+
+  useEffect(() => {
+    authUserRef.current = authUser;
+  }, [authUser]);
 
   useEffect(() => {
     saveData(data);
     document.documentElement.dataset.theme = data.theme;
   }, [data]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
+    void initAuth((user) => {
+      setAuthUser(user);
+      if (user) {
+        void runSync(user.id);
+      }
+    }).then((fn) => {
+      if (cancelled) {
+        fn();
+      } else {
+        unsubscribe = fn;
+      }
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
+  }, [runSync]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !authUser || !navigator.onLine) return;
+    if (JSON.stringify(dataRef.current) === lastSyncedJsonRef.current) return;
+    const timer = window.setTimeout(() => {
+      const user = authUserRef.current;
+      if (!user || !navigator.onLine) return;
+      if (JSON.stringify(dataRef.current) === lastSyncedJsonRef.current) return;
+      void runSync(user.id);
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [data, authUser, runSync]);
+
+  useEffect(() => {
+    const handler = () => {
+      const user = authUserRef.current;
+      if (!isSupabaseConfigured || !user) return;
+      void runSync(user.id);
+    };
+    window.addEventListener('online', handler);
+    return () => window.removeEventListener('online', handler);
+  }, [runSync]);
 
   function update(fn: (draft: AppData) => void) {
     setData((prev) => {
@@ -185,14 +277,109 @@ export default function App() {
     });
   }
 
+  async function handleLinkEmail() {
+    const email = emailText.trim();
+    if (!email.includes('@')) {
+      setAuthMsgOk(false);
+      setAuthMsg('اكتب إيميل صحيح فيه @ الأول.');
+      return;
+    }
+    const { error } = await linkEmail(email);
+    if (error) {
+      setAuthMsgOk(false);
+      setAuthMsg(error);
+    } else {
+      setAuthMsgOk(true);
+      setAuthMsg(
+        'بعتنا لينك على إيميلك. دوس عليه عشان تكمل الترقية، وبعدها ارجع هنا وبياناتك هتتزامن.',
+      );
+    }
+  }
+
+  async function handleSignOut() {
+    await signOutUser();
+    setAuthMsgOk(true);
+    setAuthMsg('خرجت من الحساب. بيانات الجهاز المحلية هتفضل موجودة كما هي.');
+  }
+
+  const accountLabel = !authUser
+    ? 'الحساب'
+    : authUser.isAnonymous
+      ? 'ترقية الحساب'
+      : 'حسابي';
+
+  const syncStatusText =
+    syncState === 'syncing'
+      ? 'جار المزامنة…'
+      : syncState === 'ok'
+        ? 'تمت آخر مزامنة بنجاح.'
+        : syncState === 'error'
+          ? 'المزامنة فشلت وبياناتك محفوظة محليًا، وهتتعاد تلقائيًا.'
+          : 'المزامنة جاهزة.';
+
   return (
     <div className="app">
       <header className="header">
         <h1>حاسبة أجرة الميكروباص</h1>
-        <button type="button" className="theme-btn" onClick={toggleTheme}>
-          {data.theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الداكن'}
-        </button>
+        <div className="header-actions">
+          <button
+            type="button"
+            className="theme-btn"
+            onClick={() => setAuthOpen((prev) => !prev)}
+          >
+            {accountLabel}
+          </button>
+          <button type="button" className="theme-btn" onClick={toggleTheme}>
+            {data.theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الداكن'}
+          </button>
+        </div>
       </header>
+
+      {authOpen && (
+        <section className="card">
+          {!isSupabaseConfigured ? (
+            <p>
+              المزامنة مش مفعّلة لسه. حط VITE_SUPABASE_URL وVITE_SUPABASE_ANON_KEY في ملف .env
+              وأعد تشغيل التطبيق. بياناتك بتتخزن محليًا على الجهاز زي ما هي دلوقتي.
+            </p>
+          ) : !authUser ? (
+            <p>جاري تجهيز جلسة الضيف…</p>
+          ) : authUser.isAnonymous ? (
+            <>
+              <p>
+                أنت ضيف على الجهاز ده وبياناتك محفوظة عليه. اربط إيميلك عشان تتنقل لحسابك
+                وتتزامن عبر أجهزتك.
+              </p>
+              <div className="field">
+                <label htmlFor="auth-email">الإيميل</label>
+                <input
+                  id="auth-email"
+                  className="input email-input"
+                  type="email"
+                  inputMode="email"
+                  dir="ltr"
+                  value={emailText}
+                  onChange={(event) => setEmailText(event.target.value)}
+                />
+              </div>
+              <button type="button" className="btn" onClick={handleLinkEmail}>
+                إرسال لينك الربط
+              </button>
+            </>
+          ) : (
+            <>
+              <p>مسجل بالإيميل: {authUser.email ?? ''}</p>
+              <button type="button" className="btn btn-ghost" onClick={handleSignOut}>
+                تسجيل الخروج
+              </button>
+            </>
+          )}
+          {authMsg && (
+            <p className={authMsgOk ? 'hint ok' : 'hint'}>{authMsg}</p>
+          )}
+          {isSupabaseConfigured && <p className="muted">{syncStatusText}</p>}
+        </section>
+      )}
 
       {screen === 'calc' && (
         <Calculator
