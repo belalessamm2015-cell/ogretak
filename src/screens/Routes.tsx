@@ -97,7 +97,7 @@ export default function Routes({ data, onAddRoute, onUpdateRoute, onDeleteRoute 
   }
 
   return (
-    <div>
+    <div className="screen-routes">
       <div className="card">
         <h2>إضافة خط جديد</h2>
         <div className="field">

@@ -114,7 +114,7 @@ export default function Calculator({
   }
 
   return (
-    <div>
+    <div className="screen-calc">
       <div className="card">
         <div className="field">
           <label htmlFor="route-select">الخط</label>
