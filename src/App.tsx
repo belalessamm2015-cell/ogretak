@@ -19,7 +19,6 @@ import {
   loadData,
   paymentAmounts,
   saveData,
-  toArabicDigits,
   uid,
 } from './lib';
 
@@ -52,13 +51,6 @@ interface RouteInput {
   currency: string;
 }
 
-function currentTimeText(): string {
-  const now = new Date();
-  const hh = String(now.getHours()).padStart(2, '0');
-  const mm = String(now.getMinutes()).padStart(2, '0');
-  return toArabicDigits(`${hh}:${mm}`);
-}
-
 export default function App() {
   const [data, setData] = useState<AppData>(loadData);
   const [screen, setScreen] = useState<Screen>('calc');
@@ -68,7 +60,6 @@ export default function App() {
   const [authMsg, setAuthMsg] = useState('');
   const [authMsgOk, setAuthMsgOk] = useState(false);
   const [syncState, setSyncState] = useState<SyncState>('idle');
-  const [nowText, setNowText] = useState(currentTimeText);
 
   const dataRef = useRef<AppData>(data);
   const authUserRef = useRef<AuthUserInfo | null>(null);
@@ -92,11 +83,6 @@ export default function App() {
     } finally {
       syncingRef.current = false;
     }
-  }, []);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNowText(currentTimeText()), 20000);
-    return () => window.clearInterval(timer);
   }, []);
 
   useEffect(() => {
@@ -353,20 +339,6 @@ export default function App() {
 
   return (
     <div className="app">
-      <div className="status-bar" aria-hidden="true">
-        <span>{nowText}</span>
-        <span className="notch" />
-        <span className="status-icons">
-          <span className="signal">
-            <i />
-            <i />
-            <i />
-            <i />
-          </span>
-          <span>5G</span>
-          <span className="battery" />
-        </span>
-      </div>
       <header className="header">
         <h1>حاسبة أجرة الميكروباص</h1>
         <div className="header-actions">
@@ -493,96 +465,100 @@ export default function App() {
         </section>
       )}
 
-      {screen === 'calc' && (
-        <Calculator
-          data={data}
-          onAddPayment={addPayment}
-          onSelectRoute={setSelectedRoute}
-          onSetDenominations={setDenominations}
-          onResetTrip={resetTrip}
-        />
-      )}
-      {screen === 'trip' && (
-        <TripLog
-          data={data}
-          onUpdatePayment={updatePayment}
-          onDeletePayment={deletePayment}
-          onResetTrip={resetTrip}
-        />
-      )}
-      {screen === 'routes' && (
-        <Routes
-          data={data}
-          onAddRoute={addRoute}
-          onUpdateRoute={updateRoute}
-          onDeleteRoute={deleteRoute}
-        />
-      )}
+      <div className="layout">
+        <nav className="bottom-nav app-nav" aria-label="التنقل الرئيسي">
+          <div className="bottom-nav-inner">
+            <button
+              type="button"
+              className={screen === 'calc' ? 'nav-btn active' : 'nav-btn'}
+              onClick={() => setScreen('calc')}
+            >
+              <span className="nav-icon" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <rect x="5" y="2.5" width="14" height="19" rx="2.5" />
+                  <path d="M8.5 7h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01" />
+                </svg>
+              </span>
+              الحاسبة
+            </button>
+            <button
+              type="button"
+              className={screen === 'trip' ? 'nav-btn active' : 'nav-btn'}
+              onClick={() => setScreen('trip')}
+            >
+              <span className="nav-icon" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M6 2.5h12V21l-2-1.6-2 1.6-2-1.6-2 1.6-2-1.6-2 1.6z" />
+                  <path d="M9 8h6M9 12h6" />
+                </svg>
+              </span>
+              سجل الرحلة
+            </button>
+            <button
+              type="button"
+              className={screen === 'routes' ? 'nav-btn active' : 'nav-btn'}
+              onClick={() => setScreen('routes')}
+            >
+              <span className="nav-icon" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M12 21.5S5 16 5 10.2A7 7 0 1 1 19 10.2C19 16 12 21.5 12 21.5z" />
+                  <circle cx="12" cy="10" r="2.6" />
+                </svg>
+              </span>
+              إدارة الخطوط
+            </button>
+          </div>
+        </nav>
 
-      <nav className="bottom-nav">
-        <div className="bottom-nav-inner">
-          <button
-            type="button"
-            className={screen === 'calc' ? 'nav-btn active' : 'nav-btn'}
-            onClick={() => setScreen('calc')}
-          >
-            <span className="nav-icon" aria-hidden="true">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <rect x="5" y="2.5" width="14" height="19" rx="2.5" />
-                <path d="M8.5 7h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01" />
-              </svg>
-            </span>
-            الحاسبة
-          </button>
-          <button
-            type="button"
-            className={screen === 'trip' ? 'nav-btn active' : 'nav-btn'}
-            onClick={() => setScreen('trip')}
-          >
-            <span className="nav-icon" aria-hidden="true">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M6 2.5h12V21l-2-1.6-2 1.6-2-1.6-2 1.6-2-1.6-2 1.6z" />
-                <path d="M9 8h6M9 12h6" />
-              </svg>
-            </span>
-            سجل الرحلة
-          </button>
-          <button
-            type="button"
-            className={screen === 'routes' ? 'nav-btn active' : 'nav-btn'}
-            onClick={() => setScreen('routes')}
-          >
-            <span className="nav-icon" aria-hidden="true">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M12 21.5S5 16 5 10.2A7 7 0 1 1 19 10.2C19 16 12 21.5 12 21.5z" />
-                <circle cx="12" cy="10" r="2.6" />
-              </svg>
-            </span>
-            إدارة الخطوط
-          </button>
-        </div>
-      </nav>
+        <main className="screen-main">
+          {screen === 'calc' && (
+            <Calculator
+              data={data}
+              onAddPayment={addPayment}
+              onSelectRoute={setSelectedRoute}
+              onSetDenominations={setDenominations}
+              onResetTrip={resetTrip}
+            />
+          )}
+          {screen === 'trip' && (
+            <TripLog
+              data={data}
+              onUpdatePayment={updatePayment}
+              onDeletePayment={deletePayment}
+              onResetTrip={resetTrip}
+            />
+          )}
+          {screen === 'routes' && (
+            <Routes
+              data={data}
+              onAddRoute={addRoute}
+              onUpdateRoute={updateRoute}
+              onDeleteRoute={deleteRoute}
+            />
+          )}
+        </main>
+      </div>
       <div className="home-indicator" aria-hidden="true" />
     </div>
   );
